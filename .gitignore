@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vercel/
+.vscode/
+.env
+.env.local
+data/*.db
+data/*.db-wal
+data/*.db-shm
+_glb_backup/
+*.log
+.DS_Store
+Thumbs.db
