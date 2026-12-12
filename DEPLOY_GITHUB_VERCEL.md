@@ -2,11 +2,10 @@
 
 Dự án đã được tối ưu gọn nhẹ (`public/` chỉ **47.46 MB**, mọi file `.glb` < 9 MB) và đã cấu hình sẵn `vercel.json` + API SQLite (`/api/*`).
 
-## Bước 1: Push code lên GitHub
-1. Tạo một repository mới (trống) trên https://github.com/new (ví dụ: `truy-kich-vanguard-online`).
-2. Mở PowerShell tại thư mục `d:\Download\game truy kid\game truy kid` và chạy:
+## Bước 1: Push code lên GitHub (`fishman104n-dot/truykid`)
+Mở PowerShell tại thư mục `d:\Download\game truy kid\game truy kid` và chạy:
 ```powershell
-git remote add origin https://github.com/<TEN-GITHUB-CUA-BAN>/truy-kich-vanguard-online.git
+git remote set-url origin https://github.com/fishman104n-dot/truykid.git
 git push -u origin main
 ```
 
@@ -18,7 +17,7 @@ git push -u origin main
    - `TURSO_AUTH_TOKEN`
 
 ## Bước 3: Deploy tự động trên Vercel (1 click)
-1. Vào https://vercel.com/new → chọn **Import** repo `truy-kich-vanguard-online` từ GitHub.
+1. Vào https://vercel.com/new → chọn **Import** repo **`fishman104n-dot/truykid`** từ GitHub.
 2. Trong mục **Environment Variables**, thêm 3 biến:
    - `TURSO_DATABASE_URL` = *(dán từ Bước 2)*
    - `TURSO_AUTH_TOKEN` = *(dán từ Bước 2)*
