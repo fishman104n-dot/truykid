@@ -16,22 +16,9 @@ import {
 } from './textures.js';
 
 export const MAP_CONFIGS = {
-  industrial: {
-    id: 'industrial',
-    displayName: 'KHU CÔNG NGHIỆP',
-    halfW: 62,
-    halfD: 53,
-    skyColor: 0x9ac3e4,
-    fogColor: 0x98bddb,
-    fogNear: 50,
-    fogFar: 185,
-    isGLB: true,
-    glbUrl: '/models/low_poly_industrial_zone.glb',
-    glbOffset: [-13, -0.84, 9],
-  },
   warehouse: {
     id: 'warehouse',
-    displayName: 'KHO HÀNG CŨ',
+    displayName: 'KHO CẢNG QUÂN SỰ',
     halfW: 30,
     halfD: 38,
     skyColor: 0x89b4d8,

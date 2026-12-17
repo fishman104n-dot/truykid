@@ -5,7 +5,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export const BOT_MODEL_URLS = {
   enemy: '/models/bots/devgru_enemy.glb',
-  ally: '/models/bots/rhino_ally.glb',
+  ally: '/models/bots/devgru_enemy.glb',
 };
 
 const loader = new GLTFLoader();
