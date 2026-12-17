@@ -14,10 +14,14 @@ export function PlayPage() {
   const [hud, setHud] = useState({
     hp: 100, armor: 100, alive: true, weaponName: 'AK-47 PBR', mag: 30, reserve: 120,
     activeSlot: 0, slots: ['AK-47', 'DEAGLE', 'KATANA', 'HE'], reloading: false,
-    blueScore: 0, redScore: 0, matchTime: 300, matchGoal: 40, fps: 60, ultCharge: 35, device: 'kbm',
+    blueScore: 0, redScore: 0, matchTime: 300, matchGoal: 40, fps: 60, ultCharge: 35, ultName: 'EMP DISRUPTOR',
+    c4Planted: false, c4Timer: 0, c4Site: '', c4ActionLabel: '', c4ActionProgress: 0, contextHint: '',
+    yaw: 0, radarBlips: [], device: 'kbm',
   });
   const [killfeed, setKillfeed] = useState([]);
   const [banner, setBanner] = useState('');
+  const [hitFlash, setHitFlash] = useState(null);
+  const [dmgFlash, setDmgFlash] = useState(false);
   const [deadInfo, setDeadInfo] = useState(null);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState(null);
@@ -37,6 +41,14 @@ export function PlayPage() {
       facade.bus.on('hud:banner', ({ text }) => {
         setBanner(text);
         setTimeout(() => setBanner(''), 2600);
+      }),
+      facade.bus.on('hud:hitmarker', (hm) => {
+        setHitFlash(hm.headshot || hm.kill ? 'crit' : 'norm');
+        setTimeout(() => setHitFlash(null), 150);
+      }),
+      facade.bus.on('hud:damage', () => {
+        setDmgFlash(true);
+        setTimeout(() => setDmgFlash(false), 220);
       }),
       facade.bus.on('hud:dead', (info) => setDeadInfo(info)),
       facade.bus.on('hud:respawned', () => setDeadInfo(null)),
@@ -88,14 +100,45 @@ export function PlayPage() {
       {/* TACTICAL HUD */}
       {preload.done && (
         <div className="hud-layer">
+          {dmgFlash && <div className="hud-dmg-vignette" />}
           <div className="hud-fps">
             FPS: {hud.fps} • {hud.device === 'touch' ? '📱 TOUCH' : hud.device === 'gamepad' ? '🎮 GAMEPAD' : '🖱️ PC'}
+          </div>
+          {/* Live Tactical Minimap Radar */}
+          <div className="hud-radar">
+            <div className="radar-self" />
+            {(hud.radarBlips || []).map((b, i) => {
+              const cos = Math.cos(hud.yaw || 0);
+              const sin = Math.sin(hud.yaw || 0);
+              const rx = (b.dx * cos - b.dz * sin) * 1.45;
+              const ry = (b.dx * sin + b.dz * cos) * 1.45;
+              const cx = Math.max(-46, Math.min(46, rx));
+              const cy = Math.max(-46, Math.min(46, ry));
+              return (
+                <div
+                  key={i}
+                  className={`radar-dot ${b.ally ? 'ally' : 'enemy'}`}
+                  style={{ left: `calc(50% + ${cx}px)`, top: `calc(50% + ${cy}px)` }}
+                />
+              );
+            })}
           </div>
           <div className="hud-top">
             <span className="hud-score-b">{hud.blueScore}</span>
             <span className="hud-timer">{fmtTime(hud.matchTime)}</span>
             <span className="hud-score-r">{hud.redScore}</span>
           </div>
+          {hud.c4Planted && (
+            <div className="hud-c4-alert">💣 C4 SITE {hud.c4Site} — NỔ SAU {hud.c4Timer}s</div>
+          )}
+          {hud.c4ActionLabel && (
+            <div className="hud-c4-progress">
+              <div>{hud.c4ActionLabel}</div>
+              <div className="preload-track" style={{ width: 220, height: 6, marginTop: 4 }}>
+                <div className="preload-fill" style={{ width: `${Math.round(hud.c4ActionProgress * 100)}%` }} />
+              </div>
+            </div>
+          )}
           <div className="hud-killfeed">
             {killfeed.map((k) => (
               <div key={k.id} className="kf-row">
@@ -104,12 +147,14 @@ export function PlayPage() {
             ))}
           </div>
           {banner && <div className="hud-banner">{banner}</div>}
-          <div className="hud-crosshair" />
+          <div className={`hud-crosshair ${hitFlash ? `hit-${hitFlash}` : ''}`} />
 
           <div className="hud-vitals">
             <div style={{ fontWeight: 900, color: '#22c55e', fontSize: 18 }}>+ {hud.hp} HP</div>
             <div style={{ fontWeight: 800, color: '#38bdf8', fontSize: 14 }}>🛡️ {hud.armor} GIÁP</div>
-            <div className="muted" style={{ marginTop: 4 }}>⚡ KỸ NĂNG [U]: {hud.ultCharge}%</div>
+            <div className="muted" style={{ marginTop: 4, color: hud.ultCharge >= 100 ? '#fde047' : undefined }}>
+              ⚡ {hud.ultName} [U]: {hud.ultCharge}%
+            </div>
           </div>
 
           <div className="hud-ammo">
@@ -127,6 +172,8 @@ export function PlayPage() {
           facadeRef={facadeRef}
           slots={hud.slots}
           activeSlot={hud.activeSlot}
+          ultCharge={hud.ultCharge}
+          contextHint={hud.contextHint}
           opacity={settings.touchOpacity}
           scale={settings.touchScale}
         />

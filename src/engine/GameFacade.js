@@ -16,6 +16,8 @@ import { PreloadManager } from './core/PreloadManager.js';
 import { InputManager } from './input/InputManager.js';
 import { GUNGAME_LADDER, GAME_MODES } from '../../shared/constants/gameConfig.js';
 import { apiClient } from './net/ApiClient.js';
+import { AbilitySystem } from './abilities/AbilitySystem.js';
+import { C4Controller } from './modes/C4Controller.js';
 
 /**
  * GameFacade (Facade Pattern — Single Clean Boundary between React SPA and 3D Three.js Engine).
@@ -127,6 +129,7 @@ export class GameFacade {
     this.effects = new EffectsManager(this.scene);
     this.playerAvatar = new PlayerCharacterAvatar(this.scene);
     this.input = new InputManager(this.renderer.domElement, this.bus);
+    this.abilities = new AbilitySystem();
 
     // 2. Build Map & Execute STRICT 2-Tier Preload Barrier (zero pop-in!)
     this.mapWorld = new MapWorld(this.scene, this.config.mapId, null, this.config.weather);
@@ -141,6 +144,7 @@ export class GameFacade {
     await this.playerAvatar.setCharacter(this.config.charId).catch(() => {});
     this.playerAvatar.setVisible(this.cameraMode === 'tps');
     this.mapWorld.setBombSitesVisible(this.config.mode === 'c4');
+    this.c4Ctrl = this.config.mode === 'c4' ? new C4Controller(this.scene, this.mapWorld, this.effects, this.bus) : null;
     for (const bp of this.mapWorld.barrelSpawns || []) {
       this.barrels.push(new ExplosiveBarrel(this.scene, bp));
     }
@@ -384,7 +388,7 @@ export class GameFacade {
       st.mag--;
     }
     this.player.spawnShield = 0;
-    this.fireTimer = 60 / (w.rpm || 500);
+    this.fireTimer = (60 / (w.rpm || 500)) * (this.abilities?.overdriveTimer > 0 ? 0.72 : 1.0);
     sound.playShot(w.id, 1.0);
     this.viewModel.triggerShot(w);
     this.playerAvatar.triggerRecoil(0.9);
@@ -482,6 +486,9 @@ export class GameFacade {
     this.player.kills++;
     if (isHead) this.player.headshots++;
     this.player.ultCharge = Math.min(100, this.player.ultCharge + (isHead ? 35 : 25));
+    if (this.abilities?.overdriveTimer > 0) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 30);
+    }
     this.effects.spawnKillVfx(bot.pos, w.id === 'm4a1' ? 'cyber' : 'gold');
     sound.playKill(1, isHead, {});
     this.bus.emit('hud:killfeed', {
@@ -598,6 +605,29 @@ export class GameFacade {
       }
       if (inp.slotPressed >= 0) this._equipSlot(inp.slotPressed);
       if (inp.reloadPressed) this._startReload();
+      if (inp.ultPressed) {
+        this.abilities.trigger(this.config.charId, {
+          player: this.player,
+          bots: this.bots,
+          effects: this.effects,
+          bus: this.bus,
+          isFfa: this.config.mode === 'ffa' || this.config.mode === 'gungame',
+        });
+      }
+      this.abilities.update(dt);
+      if (this.c4Ctrl) {
+        this.c4Ctrl.update(dt, this.player, inp.interactHeld, (winTeam, msg) => {
+          if (winTeam === 'blue') this.blueScore++;
+          else this.redScore++;
+          this.bus.emit('hud:banner', { text: msg });
+          if (this.blueScore >= this.matchGoal || this.redScore >= this.matchGoal) {
+            this._endMatch(winTeam === this.player.team, `Đặt Bom C4 • ${this.blueScore} — ${this.redScore}`);
+          } else {
+            this.c4Ctrl.reset();
+            this._respawnPlayer();
+          }
+        });
+      }
       if (inp.pingPressed) {
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
         const hit = this.mapWorld.raycast(this.camera.position, fwd, 90, false);
@@ -758,6 +788,23 @@ export class GameFacade {
       this._hudAccum = 0;
       const w = WEAPON_DEFS[this.slots[this.activeSlot]] || WEAPON_DEFS.ak47;
       const st = this.ammoState[w.id] || { mag: 0, reserve: 0 };
+      const isFfa = this.config.mode === 'ffa' || this.config.mode === 'gungame';
+      const empOn = this.abilities?.empRevealTimer > 0;
+      const radarBlips = [];
+      for (const b of this.bots) {
+        if (!b.alive) continue;
+        const isAlly = !isFfa && b.team === this.player.team;
+        if (isAlly || empOn || b.pos.distanceTo(this.player.pos) < 28) {
+          radarBlips.push({ dx: b.pos.x - this.player.pos.x, dz: b.pos.z - this.player.pos.z, ally: isAlly });
+        }
+      }
+      for (const rp of this.remotePlayers.values()) {
+        if (!rp.alive) continue;
+        const isAlly = !isFfa && rp.team === this.player.team;
+        if (isAlly || empOn || rp.pos.distanceTo(this.player.pos) < 32) {
+          radarBlips.push({ dx: rp.pos.x - this.player.pos.x, dz: rp.pos.z - this.player.pos.z, ally: isAlly });
+        }
+      }
       this.bus.emit('hud:update', {
         hp: Math.round(this.player.hp),
         armor: Math.round(this.player.armor),
@@ -774,6 +821,15 @@ export class GameFacade {
         matchGoal: this.matchGoal,
         fps: this._fps,
         ultCharge: Math.round(this.player.ultCharge),
+        ultName: this.abilities.getName(this.config.charId),
+        c4Planted: Boolean(this.c4Ctrl?.planted),
+        c4Timer: this.c4Ctrl?.planted ? Math.ceil(this.c4Ctrl.timer) : 0,
+        c4Site: this.c4Ctrl?.site || '',
+        c4ActionLabel: this.c4Ctrl?.actionLabel || '',
+        c4ActionProgress: this.c4Ctrl?.actionProgress || 0,
+        contextHint: this.c4Ctrl?.contextHint || '',
+        yaw: this.player.yaw,
+        radarBlips,
         device: this.input.activeDevice,
         isAds: this.isAds,
       });
@@ -793,6 +849,8 @@ export class GameFacade {
     for (const rp of this.remotePlayers.values()) rp.dispose();
     this.remotePlayers.clear();
     if (this.activePing) { this.activePing.dispose(); this.activePing = null; }
+    this.c4Ctrl?.dispose();
+    this.c4Ctrl = null;
     this.effects?.clear();
     this.mapWorld?.dispose();
     this.renderer?.dispose();

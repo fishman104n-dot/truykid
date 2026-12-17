@@ -6,7 +6,7 @@ import React, { useRef, useState } from 'react';
  * - Right half: Smooth Touch-Drag 360° Aim Zone
  * - Right Fire button supports simultaneous Hold-to-Fire + Drag-to-Aim!
  */
-export function TouchControlsOverlay({ facadeRef, slots = [], activeSlot = 0, opacity = 0.85, scale = 1.0 }) {
+export function TouchControlsOverlay({ facadeRef, slots = [], activeSlot = 0, ultCharge = 0, contextHint = '', opacity = 0.85, scale = 1.0 }) {
   const [joy, setJoy] = useState({ active: false, cx: 110, cy: 0, dx: 0, dy: 0 });
   const joyTouchId = useRef(null);
   const aimTouchId = useRef(null);
@@ -142,6 +142,25 @@ export function TouchControlsOverlay({ facadeRef, slots = [], activeSlot = 0, op
       <button className="tbtn tbtn-ping" style={btnStyle} onClick={() => touch()?.triggerAction('ping')}>📍</button>
       <button className="tbtn tbtn-cam" style={btnStyle} onClick={() => touch()?.triggerAction('cameraToggle')}>👁️</button>
       <button className="tbtn tbtn-light" style={btnStyle} onClick={() => touch()?.triggerAction('flashlight')}>🔦</button>
+      <button
+        className={`tbtn tbtn-ult ${ultCharge >= 100 ? 'ult-ready' : ''}`}
+        style={btnStyle}
+        onClick={() => touch()?.triggerAction('ult')}
+      >
+        ⚡{ultCharge >= 100 ? 'ULT' : `${ultCharge}%`}
+      </button>
+      {contextHint && (
+        <button
+          className="tbtn-context"
+          style={{ opacity }}
+          onTouchStart={() => touch()?.setHeld('interact', true)}
+          onTouchEnd={() => touch()?.setHeld('interact', false)}
+          onMouseDown={() => touch()?.setHeld('interact', true)}
+          onMouseUp={() => touch()?.setHeld('interact', false)}
+        >
+          {contextHint}
+        </button>
+      )}
 
       {/* Tap-to-Switch Weapon Slots */}
       <div className="touch-slots-bar" style={{ opacity }}>
